@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/itssaideep/asic-tracegate/schemas/release-manifest.schema.json",
+  "title": "ASIC TraceGate release manifest",
+  "type": "object",
+  "required": ["schema_version", "release", "artifacts", "edges"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "release": {"type": "string", "minLength": 1},
+    "fictional": {"type": "boolean", "description": "Explicitly marks bundled sample manifests as fictional demonstrations"},
+    "sample_label": {"type": "string", "description": "Label indicating sample classification"},
+    "notes": {"type": "string", "description": "Human-readable notes or provenance caveats"},
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "kind": {"type": "string", "minLength": 1},
+          "title": {"type": "string"},
+          "commit": {"type": "string", "description": "Commit SHA for repository changes"},
+          "source": {"type": "string", "description": "Source origin of artifact (e.g. github_history, git_history)"},
+          "repository_url": {"type": "string", "description": "Canonical URL of the source repository"},
+          "retrieval_time": {"type": "string", "description": "ISO 8601 UTC timestamp of retrieval"},
+          "content_digest": {"type": "string", "description": "Cryptographic content digest (e.g. sha256:...)"},
+          "provenance": {"type": "object", "description": "Detailed provenance record including commit, author, and tree"},
+          "evidence_ids": {"type": "array", "items": {"type": "string"}}
+        },
+        "additionalProperties": true
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from", "to", "type"],
+        "properties": {
+          "from": {"type": "string", "minLength": 1},
+          "to": {"type": "string", "minLength": 1},
+          "type": {"type": "string", "minLength": 1}
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}
