@@ -1,8 +1,8 @@
 # ASIC TraceGate
 
-ASIC TraceGate is a dependency-free command-line tool for checking release traceability and evidence. It reads a JSON manifest, builds an artifact graph, applies configurable rules, and reports missing links, stale evidence, unsupported claims, release-baseline gaps, and downstream change impact.
+ASIC TraceGate is a dependency-free command-line tool for checking release traceability, verifying cryptographic supply-chain provenance, and triaging release gates with AI. It reads a JSON manifest, builds an artifact graph, applies configurable verification rules, and reports missing links, stale evidence, unsupported claims, release-baseline gaps, and downstream change impact.
 
-It works with local files, local Git history, and public or authenticated GitHub repositories. It does not connect to Jira, documentation systems, or an LLM.
+It works with local files, local Git repositories, live GitHub repositories, live Jira Cloud / Server instances, and generative AI triage engines (Google Gemini, OpenAI, or deterministic offline rules).
 
 ## Quick start
 
@@ -82,6 +82,60 @@ tracegate check --severity warn
 
 For scripts and CI, `--fail-on-block` returns exit code 1 for a blocked release. `--fail-on-warn` returns 1 for either a warning or a block. Without either option, the command writes the report and exits successfully unless it cannot read or process its inputs.
 
+## AI triage and semantic claim auditing
+
+TraceGate includes built-in AI triage capabilities using standard library HTTP clients (no heavy third-party SDKs required). It supports Google Gemini, OpenAI-compatible APIs, and a deterministic offline fallback engine.
+
+### AI release gate triage
+
+Generate an engineering triage report with executive summary, root cause diagnosis, remediation checklist, and supply-chain change impact analysis:
+
+```powershell
+tracegate explain
+tracegate explain --provider gemini --model gemini-2.0-flash
+tracegate explain --offline
+tracegate explain --output output\triage_report.txt
+```
+
+When a gate is `BLOCK`, `tracegate explain` exits with status code 1 for automated CI pipelines.
+
+### Semantic claim auditing
+
+Audit natural language release claims (e.g., in release notes or marketing baselines) against the actual technical evidence linked in the manifest:
+
+```powershell
+tracegate audit-claims
+tracegate audit-claims --offline
+tracegate audit-claims --output output\claim_audit.txt
+```
+
+The auditor evaluates each claim against linked verification records, design specifications, and reference models, flagging unsupported claims, non-passing statuses, or stale revisions.
+
+### Integrated gate reports with AI explanation
+
+Append AI or deterministic triage directly to standard gate reports in text, JSON, or self-contained HTML:
+
+```powershell
+tracegate check --explain
+tracegate check --explain --offline
+tracegate check --explain --format html --output output\gate_with_ai.html
+```
+
+### Provider configuration and offline operation
+
+Set API credentials via command-line flags or standard environment variables:
+
+| Setting | Flag | Environment Variable | Default |
+| :--- | :--- | :--- | :--- |
+| **Provider** | `--provider` | Auto-detected from keys | `gemini` or `openai` |
+| **Gemini API Key** | `--api-key` | `GEMINI_API_KEY` | None |
+| **OpenAI API Key** | `--api-key` | `OPENAI_API_KEY` | None |
+| **OpenAI Base URL** | `--base-url` | `OPENAI_BASE_URL` | `https://api.openai.com/v1` |
+| **Model** | `--model` | None | `gemini-2.0-flash` / `gpt-4o-mini` |
+
+- **Deterministic Offline Fallback (`--offline`)**: If no API keys are configured or `--offline` is specified, TraceGate automatically uses its built-in rule-based expert triage engine. It works completely air-gapped without network access.
+- **Evidentiary limits of AI triage**: LLM and rule-based explanations are strictly **advisory**. AI cannot manufacture test proof, override verification rules, or declare a blocked release passed. Hard gate checks always take precedence.
+
 ## Importing artifacts
 
 All import commands merge local data into a copy of the specified manifest. Choose a new output path to preserve the original.
@@ -93,6 +147,37 @@ The importer reads issue keys, summaries, statuses, and requirement IDs from `re
 ```powershell
 tracegate import-jira data\jira_export.json --output data\release_with_jira.json
 ```
+
+### Live Jira Cloud and Server API
+
+Retrieve real work items directly from a live Jira Cloud or Jira Server / Data Center instance without third-party dependencies:
+
+```powershell
+# Query by JQL with Jira Cloud Basic auth (email + API token)
+tracegate import-jira-api --url https://company.atlassian.net --email user@company.com --token <API_TOKEN> --jql "project = ASIC AND fixVersion = v1.4" --output data\release_with_jira_api.json
+
+# Retrieve specific issue keys with Personal Access Token (PAT)
+tracegate import-jira-api --url https://jira.internal --pat <PAT_TOKEN> --keys ASIC-101,ASIC-102 --output data\release_with_jira_api.json
+
+# Link imported issues explicitly to a requirement
+tracegate import-jira-api --url https://company.atlassian.net --jql "project = ASIC" --requirement-id REQ-104 --output data\release_with_jira_api.json
+```
+
+Environment variables are supported to avoid specifying credentials on the command line:
+- `JIRA_URL`: Base URL (e.g. `https://company.atlassian.net`)
+- `JIRA_EMAIL`: User email for Jira Cloud Basic authentication
+- `JIRA_API_TOKEN`: Jira Cloud API token
+- `JIRA_PAT`: Jira Personal Access Token (PAT) for Server / Data Center
+
+Provenance and verification:
+- Each imported Jira artifact includes a deterministic SHA-256 content digest computed over its key, summary, status, and sorted labels.
+- Provenance records the Jira instance URL, issue key, timestamps, assignee, issue type, and web link.
+- Content integrity and anti-tampering can be verified at any time using `tracegate verify-digests`.
+
+Evidentiary boundaries for Jira items:
+- Jira work items represent tracking tasks and bug reports. **A Jira issue marked "Done" does NOT verify RTL, simulate waveforms, or validate bitstream builds**.
+- Hard gates continue to require authoritative verification runs and signed specifications.
+- Requirement links are only established if issues contain explicit `REQ-...` labels or summaries, or if `--requirement-id` is specified.
 
 ### Local Git history
 
@@ -215,7 +300,7 @@ When integrating real repository data, TraceGate enforces clear evidentiary boun
 
 ## Running tests
 
-Run the complete automated test suite (24 unit and live integration tests):
+Run the complete automated test suite (35 unit and live integration tests):
 
 ```powershell
 python -m unittest discover tests
@@ -226,4 +311,6 @@ python -m unittest discover tests
 - **Environment**: Python 3.10+ (dependency-free; uses standard library `urllib`, `hashlib`, `json`, `csv`, `webbrowser`, and `subprocess`).
 - **Packaging**: Standard PEP 621 package via `pyproject.toml`. Install with `pip install .` or `pip install -e .`.
 - **GitHub API Rate Limits**: Unauthenticated GitHub API requests are limited by GitHub to 60 calls per hour per IP. For high-volume imports or CI pipelines, pass `--token <PAT>` or set the `GITHUB_TOKEN` environment variable.
+- **Jira Integration**: Works with Jira Cloud (REST API v3, Basic auth `email:token`) and Jira Server / Data Center (REST API v2, Bearer PAT auth). Configured via `--url`, `--token`, `--pat`, or `JIRA_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PAT`.
+- **LLM Providers & Offline Air-Gap**: Supports Google Gemini via `GEMINI_API_KEY` and OpenAI-compatible providers via `OPENAI_API_KEY` and `OPENAI_BASE_URL`. TraceGate does not require external pip packages (`requests`, `openai`, `google-generativeai`). In air-gapped environments or without API keys, `--offline` activates the deterministic rule-based triage engine.
 - **Data Privacy & Publishing**: TraceGate operates locally and writes merged manifests to user-specified output paths. Do not publish modified manifests or internal/private repository data to public endpoints without explicit authorization.

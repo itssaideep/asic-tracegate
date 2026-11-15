@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
 import hashlib
 import html
@@ -315,15 +316,18 @@ def render_html_report(report: dict[str, Any]) -> str:
         for item in report["findings"]
     ) or '<tr><td colspan="4">No findings</td></tr>'
     impact = "".join(
-        "<li><strong>{}</strong> → {}</li>".format(
+        "<li><strong>{}</strong> &rarr; {}</li>".format(
             html.escape(req_id), html.escape(", ".join(ids) if ids else "No linked artifacts")
         )
         for req_id, ids in report["change_impact"].items()
     ) or "<li>No requirements in this manifest</li>"
     gate_class = report["gate"].lower()
+    triage_html = ""
+    if report.get("ai_triage"):
+        triage_html = f'<h2>AI Triage Analysis</h2><pre style="background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:1rem;white-space:pre-wrap;font-family:inherit">{html.escape(report["ai_triage"])}</pre>'
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TraceGate report — {html.escape(report['release'])}</title>
+<title>TraceGate report &mdash; {html.escape(report['release'])}</title>
 <style>
 :root{{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif;--line:#87909c;--panel:color-mix(in srgb,Canvas 92%,#64748b 8%)}}
 body{{max-width:1100px;margin:2rem auto;padding:0 1rem}}h1,h2{{line-height:1.2}}.metrics{{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.8rem;margin:1.5rem 0}}
@@ -337,10 +341,290 @@ table{{width:100%;border-collapse:collapse}}th,td{{padding:.65rem;text-align:lef
 <div class="card"><div>Evidence completeness</div><div class="value">{report['evidence_completeness']:.0%}</div><div>{report['evidence_items_current']} / {report['evidence_items_expected']} checks</div></div>
 <div class="card"><div>Unsupported claims</div><div class="value">{report['unsupported_claim_rate']:.0%}</div><div>{len(report['unsupported_claims'])} unsupported</div></div>
 </div>
-<h2>Findings</h2><p>{report['findings_total']} total · {report['blocking_finding_count']} blocking · {report['warning_finding_count']} warnings · showing {len(report['findings'])}</p>
+<h2>Findings</h2><p>{report['findings_total']} total &middot; {report['blocking_finding_count']} blocking &middot; {report['warning_finding_count']} warnings &middot; showing {len(report['findings'])}</p>
 <table><thead><tr><th>Severity</th><th>Code</th><th>Artifact</th><th>Details</th></tr></thead><tbody>{findings}</tbody></table>
 <h2>Change impact</h2><ul>{impact}</ul>
+{triage_html}
 </body></html>"""
+
+
+def call_llm(
+    prompt: str,
+    system_prompt: str | None = None,
+    provider: str | None = None,
+    model: str | None = None,
+    api_key: str | None = None,
+    base_url: str | None = None,
+) -> str:
+    """Send a prompt to Google Gemini or an OpenAI-compatible endpoint using dependency-free urllib."""
+    gemini_key = api_key or os.environ.get("GEMINI_API_KEY")
+    openai_key = api_key or os.environ.get("OPENAI_API_KEY")
+
+    chosen_provider = provider.lower() if provider else ("gemini" if gemini_key else ("openai" if openai_key else None))
+    if not chosen_provider:
+        raise DatasetError(
+            "No LLM provider or API key configured. Set GEMINI_API_KEY or OPENAI_API_KEY, "
+            "or use --offline for rule-based deterministic triage."
+        )
+
+    if chosen_provider == "gemini":
+        key = gemini_key
+        if not key:
+            raise DatasetError("Gemini API key required. Set GEMINI_API_KEY or pass --api-key.")
+        chosen_model = model or os.environ.get("GEMINI_MODEL") or "gemini-2.0-flash"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{chosen_model}:generateContent?key={key}"
+        payload: dict[str, Any] = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.2},
+        }
+        if system_prompt:
+            payload["systemInstruction"] = {"parts": [{"text": system_prompt}]}
+        req_data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(url, data=req_data, headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                candidates = data.get("candidates") or []
+                if not candidates:
+                    raise DatasetError("Gemini API returned an empty response.")
+                content = candidates[0].get("content", {})
+                parts = content.get("parts") or []
+                return "".join(p.get("text", "") for p in parts).strip()
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="replace")
+            raise DatasetError(f"Gemini API error (HTTP {exc.code}): {err_body}") from exc
+        except urllib.error.URLError as exc:
+            raise DatasetError(f"Cannot connect to Gemini API: {exc.reason}") from exc
+
+    elif chosen_provider == "openai":
+        key = openai_key
+        if not key and not base_url:
+            raise DatasetError("OpenAI API key required. Set OPENAI_API_KEY or pass --api-key.")
+        chosen_model = model or os.environ.get("OPENAI_MODEL") or "gpt-4o-mini"
+        chosen_base = (base_url or os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
+        url = f"{chosen_base}/chat/completions"
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": prompt})
+        payload = {
+            "model": chosen_model,
+            "messages": messages,
+            "temperature": 0.2,
+        }
+        headers = {"Content-Type": "application/json"}
+        if key:
+            headers["Authorization"] = f"Bearer {key.strip()}"
+        req_data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(url, data=req_data, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                choices = data.get("choices") or []
+                if not choices:
+                    raise DatasetError("OpenAI API returned an empty response.")
+                return choices[0].get("message", {}).get("content", "").strip()
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="replace")
+            raise DatasetError(f"OpenAI API error (HTTP {exc.code}): {err_body}") from exc
+        except urllib.error.URLError as exc:
+            raise DatasetError(f"Cannot connect to OpenAI-compatible API: {exc.reason}") from exc
+    else:
+        raise DatasetError(f"Unsupported LLM provider: {provider!r}. Choose 'gemini' or 'openai'.")
+
+
+def deterministic_triage(report: dict[str, Any]) -> str:
+    """Generate structured rule-based triage and remediation recommendations."""
+    gate = report["gate"]
+    lines = [
+        f"=== ASIC TraceGate Release Triage Report: {report['release']} ===",
+        f"Gate Status: {gate} (Blocking: {report['blocking_finding_count']}, Warnings: {report['warning_finding_count']})",
+        f"Traceability Coverage: {report['traceability_coverage']:.0%} | Evidence Completeness: {report['evidence_completeness']:.0%} | Unsupported Claims: {report['unsupported_claim_rate']:.0%}",
+        "",
+        "--- Executive Summary ---",
+    ]
+    if gate == "PASS":
+        lines.append("Release gate is clear (PASS). All required traceability links, specification revisions, and verification checks are current and evidenced.")
+    elif gate == "BLOCK":
+        lines.append(f"Release is BLOCKED with {report['blocking_finding_count']} blocking finding(s). The build contains unverified, stale, or incomplete baseline artifacts and must NOT be released until remediated.")
+    else:
+        lines.append(f"Release contains {report['warning_finding_count']} non-blocking warning(s). Review recommendations before sign-off.")
+
+    lines.extend(["", "--- Root Cause Analysis & Remediation Checklist ---"])
+    if not report["findings"]:
+        lines.append("- No issues detected.")
+    for finding in report["findings"]:
+        code = finding["code"]
+        aid = finding["artifact_id"]
+        msg = finding["message"]
+        sev = finding["severity"]
+        lines.append(f"\n[{sev}] {code} on {aid}:")
+        lines.append(f"  Issue: {msg}")
+        if code == "BASELINE_ARTIFACT_MISSING":
+            lines.append("  Root Cause: Artifacts connected to release requirements are missing from the declared release baseline.")
+            lines.append("  Action Item: Add the omitted artifacts to the baseline's 'includes' edges or adjust baseline definition.")
+        elif code == "DOC_REVISION_STALE":
+            lines.append("  Root Cause: Design specification revision does not match the active requirement revision.")
+            lines.append("  Action Item: Update and sign off on the design specification document to match the current requirement revision.")
+        elif code in ("VERIFICATION_RTL_MISMATCH", "VERIFICATION_MISSING"):
+            lines.append("  Root Cause: Verification regression test was either missing or executed against an obsolete RTL commit.")
+            lines.append("  Action Item: Re-trigger regression tests on the target RTL commit and import passing verification evidence.")
+        elif code in ("FPGA_BUILD_RTL_MISMATCH", "FPGA_BUILD_MISSING"):
+            lines.append("  Root Cause: FPGA bitstream build is missing or built from an out-of-date commit.")
+            lines.append("  Action Item: Launch automated bitstream synthesis for the current RTL commit.")
+        elif code == "CLAIM_UNSUPPORTED":
+            lines.append("  Root Cause: Release claim references an artifact that does not provide passing, verified evidence.")
+            lines.append("  Action Item: Link the claim to a passing verification run or reference model, or remove the unbacked claim.")
+        elif code == "TRACE_LINK_MISSING":
+            lines.append("  Root Cause: Requirement has no linked implementation, documentation, or model artifact.")
+            lines.append("  Action Item: Implement or link the missing artifact to establish full end-to-end traceability.")
+        else:
+            lines.append(f"  Action Item: Address condition for {aid}.")
+
+    lines.extend(["", "--- Supply-Chain & Change Impact Analysis ---"])
+    for req, impacted in report["change_impact"].items():
+        lines.append(f"- Requirement {req}: affects {len(impacted)} downstream artifact(s) -> {', '.join(impacted) if impacted else 'None'}")
+
+    lines.append("\n[Notice: Analysis is advisory. LLM/rule explanations do not override hard verification gates or manufacture engineering evidence.]")
+    return "\n".join(lines)
+
+
+def explain_release_gate(
+    report: dict[str, Any],
+    offline: bool = False,
+    provider: str | None = None,
+    model: str | None = None,
+    api_key: str | None = None,
+    base_url: str | None = None,
+) -> str:
+    """Produce an LLM-powered (or offline rule-based) explanation and triage report."""
+    has_key = bool(api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY") or base_url)
+    if offline or not has_key:
+        result = deterministic_triage(report)
+        if not offline and not has_key:
+            banner = "[Note: Operating in offline rule-based triage mode. Set GEMINI_API_KEY or OPENAI_API_KEY for generative LLM synthesis.]\n\n"
+            return banner + result
+        return result
+
+    system_prompt = (
+        "You are an expert ASIC/FPGA release and verification engineer. "
+        "Analyze the provided release traceability gate report. "
+        "Produce a structured engineering triage with: "
+        "1. Executive Summary (2-3 sentences), "
+        "2. Finding Diagnosis & Root Cause, "
+        "3. Concrete Engineering Remediation Checklist with exact artifact IDs, "
+        "4. Supply-Chain & Downstream Risk Assessment. "
+        "Be concise, technical, and precise. Never fabricate tests or declare a release passed if gates are blocked."
+    )
+    prompt = (
+        f"Release Gate Report for '{report['release']}':\n"
+        f"Overall Gate: {report['gate']}\n"
+        f"Metrics: Traceability={report['traceability_coverage']:.0%}, "
+        f"Evidence Completeness={report['evidence_completeness']:.0%}, "
+        f"Unsupported Claims={report['unsupported_claim_rate']:.0%}\n\n"
+        f"Findings ({report['findings_total']} total, {report['blocking_finding_count']} blocking):\n"
+        + "\n".join(f"- [{f['severity']} {f['code']}] {f['artifact_id']}: {f['message']}" for f in report["findings"])
+        + "\n\nChange Impact:\n"
+        + "\n".join(f"- {req} -> {', '.join(ids)}" for req, ids in report["change_impact"].items())
+    )
+
+    llm_text = call_llm(prompt, system_prompt=system_prompt, provider=provider, model=model, api_key=api_key, base_url=base_url)
+    return (
+        f"=== ASIC TraceGate LLM Triage Report: {report['release']} ===\n"
+        f"{llm_text}\n\n"
+        "[Notice: LLM analysis is advisory only. LLM explanations cannot override hard verification gates or manufacture engineering evidence.]"
+    )
+
+
+def audit_claims_llm(
+    manifest: dict[str, Any],
+    rules: dict[str, Any],
+    offline: bool = False,
+    provider: str | None = None,
+    model: str | None = None,
+    api_key: str | None = None,
+    base_url: str | None = None,
+) -> str:
+    """Audit natural language claims against referenced evidence artifacts."""
+    artifacts = {a["id"]: a for a in manifest.get("artifacts", [])}
+    claims = [a for a in manifest.get("artifacts", []) if a.get("kind") == rules.get("claim_kind", "claim")]
+
+    if not claims:
+        return f"No claims found in manifest '{manifest.get('release', 'unnamed')}'."
+
+    claim_dossiers = []
+    for claim in claims:
+        evidence_ids = claim.get("evidence_ids") or []
+        evidence_details = []
+        for eid in evidence_ids:
+            ev = artifacts.get(eid)
+            if ev:
+                evidence_details.append({
+                    "id": ev.get("id"),
+                    "kind": ev.get("kind"),
+                    "title": ev.get("title"),
+                    "status": ev.get("status"),
+                    "commit": ev.get("commit") or ev.get("rtl_commit"),
+                    "revision": ev.get("requirement_revision"),
+                })
+            else:
+                evidence_details.append({"id": eid, "missing": True})
+        claim_dossiers.append({
+            "claim_id": claim.get("id"),
+            "claim_statement": claim.get("title"),
+            "evidence": evidence_details,
+        })
+
+    has_key = bool(api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY") or base_url)
+    if offline or not has_key:
+        lines = [
+            f"=== Claim Semantic Audit: {manifest.get('release')} ===",
+            "[Evaluation mode: Rule-based deterministic audit]",
+            "",
+        ]
+        acceptable_evidence = set(rules.get("claim_evidence_kinds", ["design_spec", "reference_model", "verification", "fpga_build"]))
+        for dossier in claim_dossiers:
+            cid = dossier["claim_id"]
+            stmt = dossier["claim_statement"]
+            evs = dossier["evidence"]
+            lines.append(f"Claim {cid}: \"{stmt}\"")
+            if not evs:
+                lines.append("  Status: [UNSUPPORTED] - No evidence links provided.")
+            else:
+                has_missing = any(e.get("missing") for e in evs)
+                has_invalid_kind = any(e.get("kind") not in acceptable_evidence for e in evs if not e.get("missing"))
+                has_failing_status = any(e.get("status") not in (None, "PASS", "Done") for e in evs if not e.get("missing"))
+                if has_missing:
+                    lines.append("  Status: [UNSUPPORTED] - References missing or non-existent evidence IDs.")
+                elif has_invalid_kind:
+                    lines.append("  Status: [UNSUPPORTED] - References artifact kinds not accepted as release evidence.")
+                elif has_failing_status:
+                    lines.append("  Status: [UNSUPPORTED] - Linked evidence reports non-passing status.")
+                else:
+                    lines.append("  Status: [SUPPORTED] - Linked to valid evidence artifacts.")
+                for e in evs:
+                    lines.append(f"  - Evidence {e.get('id')} ({e.get('kind', 'missing')}): {e.get('title', 'N/A')} [Status: {e.get('status', 'N/A')}]")
+            lines.append("")
+        lines.append("[Notice: Claim audit is advisory and does not override hard verification gates.]")
+        if not offline and not has_key:
+            return "[Note: Set GEMINI_API_KEY or OPENAI_API_KEY for generative semantic audit.]\n\n" + "\n".join(lines)
+        return "\n".join(lines)
+
+    system_prompt = (
+        "You are an expert verification auditor for mission-critical ASIC and software systems. "
+        "Audit the engineering claims in the release candidate against their linked evidence artifacts. "
+        "For each claim, determine: "
+        "1. Classification: [SUPPORTED], [OVERSTATED], or [UNSUPPORTED] "
+        "2. Semantic analysis: Does the claim assert more than the evidence actually proves? "
+        "3. Risk & Recommendation: Action needed to align claim with evidence."
+    )
+    prompt = f"Release: {manifest.get('release')}\n\nClaims and Evidence Dossiers:\n{json.dumps(claim_dossiers, indent=2)}"
+    llm_text = call_llm(prompt, system_prompt=system_prompt, provider=provider, model=model, api_key=api_key, base_url=base_url)
+    return (
+        f"=== Claim Semantic Audit: {manifest.get('release')} ===\n"
+        f"{llm_text}\n\n"
+        "[Notice: LLM analysis is advisory only. LLM explanations cannot override hard verification gates or manufacture engineering evidence.]"
+    )
 
 
 def merge_imports(manifest: dict[str, Any], incoming_artifacts: list[dict[str, Any]],
@@ -405,6 +689,194 @@ def import_jira_export(manifest: dict[str, Any], export: Any) -> tuple[dict[str,
         for req_id in _issue_requirement_ids(issue):
             if req_id in requirement_ids:
                 edges.append({"from": req_id, "to": str(issue_id), "type": "tracked_by"})
+    return merge_imports(manifest, artifacts, edges), len(artifacts), len(edges)
+
+
+def parse_jira_url(raw_url: str) -> str:
+    """Normalize a Jira URL to base https://domain.atlassian.net format."""
+    text = raw_url.strip().rstrip("/")
+    if not text.startswith("http://") and not text.startswith("https://"):
+        text = f"https://{text}"
+    text = re.sub(r"/rest/api/.*$", "", text)
+    text = re.sub(r"/jira/?$", "", text)
+    return text.rstrip("/")
+
+
+def compute_jira_digest(key: str, summary: str, status: str, labels: list[str]) -> str:
+    """Compute a deterministic SHA-256 digest of Jira issue metadata."""
+    payload = {
+        "key": key,
+        "labels": sorted(str(x) for x in labels),
+        "status": status,
+        "summary": summary.strip(),
+    }
+    canonical_bytes = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return f"sha256:{hashlib.sha256(canonical_bytes).hexdigest()}"
+
+
+def fetch_jira_issues(
+    base_url: str,
+    jql: str | None = None,
+    keys: list[str] | None = None,
+    email: str | None = None,
+    api_token: str | None = None,
+    pat: str | None = None,
+    max_results: int = 50,
+) -> list[dict[str, Any]]:
+    """Query Jira REST API for issues using JQL or specific issue keys."""
+    if not base_url:
+        raise DatasetError("Jira URL required. Provide --url or set JIRA_URL environment variable.")
+
+    email = email or os.environ.get("JIRA_EMAIL")
+    token = api_token or os.environ.get("JIRA_API_TOKEN") or os.environ.get("JIRA_TOKEN")
+    pat = pat or os.environ.get("JIRA_PAT")
+
+    headers = {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "User-Agent": "ASIC-TraceGate/1.0",
+    }
+    if pat and pat.strip():
+        headers["Authorization"] = f"Bearer {pat.strip()}"
+    elif email and token:
+        creds = f"{email.strip()}:{token.strip()}"
+        encoded = base64.b64encode(creds.encode("utf-8")).decode("ascii")
+        headers["Authorization"] = f"Basic {encoded}"
+    elif token:
+        headers["Authorization"] = f"Bearer {token.strip()}"
+
+    query_parts = []
+    if keys:
+        clean_keys = [k.strip() for k in keys if k.strip()]
+        if clean_keys:
+            joined = ", ".join(f'"{k}"' for k in clean_keys)
+            query_parts.append(f"issueKey in ({joined})")
+    if jql and jql.strip():
+        query_parts.append(f"({jql.strip()})")
+
+    final_jql = " AND ".join(query_parts) if query_parts else "order by created desc"
+    endpoint = f"{base_url}/rest/api/3/search"
+    params = {
+        "jql": final_jql,
+        "maxResults": min(max_results, 100),
+        "fields": ["summary", "status", "labels", "issuetype", "assignee", "created", "updated"],
+    }
+    req_data = json.dumps(params).encode("utf-8")
+    req = urllib.request.Request(endpoint, data=req_data, headers=headers, method="POST")
+
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            # Fallback to Jira Server API v2
+            alt_endpoint = f"{base_url}/rest/api/2/search"
+            try:
+                alt_req = urllib.request.Request(alt_endpoint, data=req_data, headers=headers, method="POST")
+                with urllib.request.urlopen(alt_req, timeout=30) as alt_resp:
+                    data = json.loads(alt_resp.read().decode("utf-8"))
+            except Exception:
+                raise DatasetError(f"Jira endpoint not found at {base_url} (HTTP 404). Verify Jira URL.") from exc
+        elif exc.code == 401:
+            raise DatasetError("Jira authentication failed (HTTP 401). Verify email and API token / PAT.") from exc
+        elif exc.code == 403:
+            raise DatasetError("Jira access forbidden (HTTP 403). Check user project permissions.") from exc
+        elif exc.code == 400:
+            err_body = exc.read().decode("utf-8", errors="replace")
+            try:
+                err_json = json.loads(err_body)
+                err_msgs = err_json.get("errorMessages", [])
+                detail = "; ".join(err_msgs)
+                raise DatasetError(f"Jira query error (HTTP 400): {detail or err_body}") from exc
+            except json.JSONDecodeError:
+                raise DatasetError(f"Jira request error (HTTP 400): {err_body}") from exc
+        else:
+            raise DatasetError(f"Jira API error ({exc.code}): {exc.reason}") from exc
+    except urllib.error.URLError as exc:
+        raise DatasetError(f"Cannot connect to Jira ({base_url}): {exc.reason}") from exc
+    except (TimeoutError, socket.timeout) as exc:
+        raise DatasetError(f"Timeout connecting to Jira at {base_url}") from exc
+    except (OSError, json.JSONDecodeError) as exc:
+        raise DatasetError(f"Invalid JSON response from Jira API at {base_url}: {exc}") from exc
+
+    issues = data.get("issues", [])
+    return issues[:max_results]
+
+
+def import_jira_api(
+    manifest: dict[str, Any],
+    url: str,
+    jql: str | None = None,
+    keys: list[str] | None = None,
+    email: str | None = None,
+    token: str | None = None,
+    pat: str | None = None,
+    requirement_id: str | None = None,
+    max_results: int = 50,
+) -> tuple[dict[str, Any], int, int]:
+    """Retrieve work items directly from Jira Cloud or Server with cryptographic provenance."""
+    base_url = parse_jira_url(url)
+    raw_issues = fetch_jira_issues(
+        base_url, jql=jql, keys=keys, email=email, api_token=token, pat=pat, max_results=max_results
+    )
+
+    requirements = {item["id"] for item in manifest["artifacts"] if item["kind"] == "requirement"}
+    if requirement_id and requirement_id not in requirements:
+        raise DatasetError(f"requirement {requirement_id} is not in the manifest")
+
+    retrieval_time = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    artifacts: list[dict[str, Any]] = []
+    edges: list[dict[str, str]] = []
+
+    for issue in raw_issues:
+        key = issue.get("key") or issue.get("id")
+        if not key:
+            continue
+        fields = issue.get("fields") or {}
+        summary = fields.get("summary") or key
+        status_field = fields.get("status") or {}
+        status_name = status_field.get("name", "Unknown") if isinstance(status_field, dict) else str(status_field)
+        labels = [str(item) for item in (fields.get("labels") or [])]
+        assignee_field = fields.get("assignee") or {}
+        assignee_name = assignee_field.get("displayName") or assignee_field.get("name") if isinstance(assignee_field, dict) else None
+        issue_type = fields.get("issuetype") or {}
+        type_name = issue_type.get("name") if isinstance(issue_type, dict) else None
+        created = fields.get("created")
+        updated = fields.get("updated")
+        issue_url = f"{base_url}/browse/{key}"
+
+        digest = compute_jira_digest(key, summary, status_name, labels)
+
+        artifact: dict[str, Any] = {
+            "id": str(key),
+            "kind": "work_item",
+            "title": str(summary).strip(),
+            "status": status_name,
+            "source": "jira_api",
+            "repository_url": base_url,
+            "retrieval_time": retrieval_time,
+            "content_digest": digest,
+            "provenance": {
+                "instance_url": base_url,
+                "issue_key": str(key),
+                "retrieval_time": retrieval_time,
+                "content_digest": digest,
+                "status": status_name,
+                "issue_type": type_name,
+                "assignee": assignee_name,
+                "labels": labels,
+                "created": created,
+                "updated": updated,
+                "html_url": issue_url,
+            },
+        }
+        artifacts.append(artifact)
+
+        linked_reqs = [requirement_id] if requirement_id else _issue_requirement_ids(issue)
+        for req_id in sorted(set(linked_reqs)):
+            if req_id in requirements:
+                edges.append({"from": req_id, "to": str(key), "type": "tracked_by"})
+
     return merge_imports(manifest, artifacts, edges), len(artifacts), len(edges)
 
 
@@ -924,6 +1396,21 @@ def verify_manifest_digests(manifest: dict[str, Any]) -> tuple[int, int, list[di
                     "expected": expected,
                     "reason": "Digest mismatch with local git commit payload",
                 })
+        elif source == "jira_api":
+            key = prov.get("issue_key") or artifact.get("id", "")
+            summary = artifact.get("title", "")
+            status_name = artifact.get("status", "")
+            labels = prov.get("labels", [])
+            expected = compute_jira_digest(key, summary, status_name, labels)
+            if digest == expected and digest == prov.get("content_digest"):
+                verified += 1
+            else:
+                mismatches.append({
+                    "id": artifact.get("id"),
+                    "recorded": digest,
+                    "expected": expected,
+                    "reason": "Cryptographic digest mismatch with Jira issue payload",
+                })
         else:
             if digest.startswith("sha256:") and len(digest) == 71:
                 verified += 1
@@ -989,6 +1476,26 @@ def make_parser() -> argparse.ArgumentParser:
     view_cmd.add_argument("--port", type=int, default=0, help="serve on a local HTTP port (e.g. 8080)")
     view_cmd.add_argument("--no-browser", action="store_true", help="do not automatically launch a browser")
 
+    explain_cmd = commands.add_parser("explain", help="generate AI triage analysis, root cause diagnosis, and remediation plan")
+    explain_cmd.add_argument("manifest", nargs="?", type=Path, default=DEFAULT_MANIFEST)
+    explain_cmd.add_argument("--rules", type=Path, default=DEFAULT_RULES)
+    explain_cmd.add_argument("--offline", action="store_true", help="run deterministic rule-based triage without LLM API calls")
+    explain_cmd.add_argument("--provider", choices=("gemini", "openai"), help="LLM provider (defaults to auto-detect from keys)")
+    explain_cmd.add_argument("--model", help="LLM model name (defaults: gemini-2.0-flash / gpt-4o-mini)")
+    explain_cmd.add_argument("--api-key", help="API key for Gemini or OpenAI (or set GEMINI_API_KEY / OPENAI_API_KEY)")
+    explain_cmd.add_argument("--base-url", help="custom base URL for OpenAI-compatible providers")
+    explain_cmd.add_argument("--output", type=Path, help="write triage report to file")
+
+    audit_cmd = commands.add_parser("audit-claims", help="audit release claims and evaluate semantic alignment with linked evidence")
+    audit_cmd.add_argument("manifest", nargs="?", type=Path, default=DEFAULT_MANIFEST)
+    audit_cmd.add_argument("--rules", type=Path, default=DEFAULT_RULES)
+    audit_cmd.add_argument("--offline", action="store_true", help="run deterministic rule-based claim audit")
+    audit_cmd.add_argument("--provider", choices=("gemini", "openai"), help="LLM provider")
+    audit_cmd.add_argument("--model", help="LLM model name")
+    audit_cmd.add_argument("--api-key", help="API key for Gemini or OpenAI")
+    audit_cmd.add_argument("--base-url", help="custom base URL for OpenAI-compatible providers")
+    audit_cmd.add_argument("--output", type=Path, help="write claim audit report to file")
+
     check = commands.add_parser("check", help="evaluate a release manifest")
     check.add_argument("manifest", nargs="?", type=Path, default=DEFAULT_MANIFEST)
     check.add_argument("--rules", type=Path, default=DEFAULT_RULES)
@@ -996,6 +1503,12 @@ def make_parser() -> argparse.ArgumentParser:
     check.add_argument("--output", type=Path, help="write the report to this file instead of standard output")
     check.add_argument("--severity", choices=("all", "block", "warn"), default="all",
                        help="show all findings, only blockers, or only warnings")
+    check.add_argument("--explain", action="store_true", help="append AI/deterministic triage explanation to report")
+    check.add_argument("--offline", action="store_true", help="use offline triage when --explain is passed")
+    check.add_argument("--provider", choices=("gemini", "openai"), help="LLM provider for --explain")
+    check.add_argument("--model", help="LLM model name for --explain")
+    check.add_argument("--api-key", help="LLM API key for --explain")
+    check.add_argument("--base-url", help="custom base URL for OpenAI-compatible provider")
     ci_status = check.add_mutually_exclusive_group()
     ci_status.add_argument("--fail-on-block", action="store_true", help="exit with status 1 when the gate is BLOCK")
     ci_status.add_argument("--fail-on-warn", action="store_true", help="exit with status 1 for WARN or BLOCK")
@@ -1004,6 +1517,18 @@ def make_parser() -> argparse.ArgumentParser:
     jira.add_argument("export", type=Path)
     jira.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     jira.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+
+    jira_api = commands.add_parser("import-jira-api", help="import work items directly from a live Jira Cloud or Server instance")
+    jira_api.add_argument("--url", default=os.environ.get("JIRA_URL"), help="Jira base URL (e.g. https://company.atlassian.net) or set JIRA_URL")
+    jira_api.add_argument("--jql", help="JQL search filter (e.g. 'project = ASIC AND fixVersion = v1.0')")
+    jira_api.add_argument("--keys", help="comma-separated issue keys to retrieve (e.g. ASIC-101,ASIC-102)")
+    jira_api.add_argument("--email", help="Jira user email for Cloud Basic auth (or set JIRA_EMAIL)")
+    jira_api.add_argument("--token", help="Jira API token or PAT (or set JIRA_API_TOKEN / JIRA_PAT)")
+    jira_api.add_argument("--pat", help="Jira Personal Access Token for Server/Data Center")
+    jira_api.add_argument("--max-results", type=int, default=50, help="maximum issues to fetch (default: 50)")
+    jira_api.add_argument("--requirement-id", help="explicit requirement ID to link imported issues to")
+    jira_api.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST, help="base manifest to merge into")
+    jira_api.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="path to write merged manifest")
 
     git = commands.add_parser("import-git", help="import local Git commits as engineering changes")
     git.add_argument("repository", type=Path)
@@ -1058,8 +1583,8 @@ def main(argv: list[str] | None = None) -> int:
     args_in = list(sys.argv[1:] if argv is None else argv)
     known_commands = {
         "check", "init", "inspect", "verify-digests", "view",
-        "import-jira", "import-git", "import-github", "import-artifacts",
-        "import-evidence", "import-csv-evidence", "-h", "--help",
+        "import-jira", "import-jira-api", "import-git", "import-github", "import-artifacts",
+        "import-evidence", "import-csv-evidence", "explain", "audit-claims", "-h", "--help",
     }
     if not args_in:
         args_in = ["check"]
@@ -1098,15 +1623,64 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "view":
             return launch_viewer(args.manifest, args.port, args.no_browser)
 
+        if args.command == "explain":
+            report = analyze(load_dataset(args.manifest), load_rules(args.rules))
+            explanation = explain_release_gate(
+                report,
+                offline=args.offline,
+                provider=args.provider,
+                model=args.model,
+                api_key=args.api_key,
+                base_url=args.base_url,
+            )
+            if args.output:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_text(explanation, encoding="utf-8")
+                print(f"Wrote triage explanation to {args.output}")
+            else:
+                print(explanation)
+            return 1 if report["gate"] == "BLOCK" else 0
+
+        if args.command == "audit-claims":
+            manifest = load_dataset(args.manifest)
+            rules = load_rules(args.rules)
+            claim_audit = audit_claims_llm(
+                manifest,
+                rules,
+                offline=args.offline,
+                provider=args.provider,
+                model=args.model,
+                api_key=args.api_key,
+                base_url=args.base_url,
+            )
+            if args.output:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_text(claim_audit, encoding="utf-8")
+                print(f"Wrote claim audit report to {args.output}")
+            else:
+                print(claim_audit)
+            return 0
+
         if args.command == "check":
             report = analyze(load_dataset(args.manifest), load_rules(args.rules))
+            explanation = ""
+            if args.explain:
+                explanation = explain_release_gate(
+                    report,
+                    offline=args.offline,
+                    provider=args.provider,
+                    model=args.model,
+                    api_key=args.api_key,
+                    base_url=args.base_url,
+                )
+                report["ai_triage"] = explanation
             all_findings = report["findings"]
             if args.severity != "all":
                 selected = "BLOCK" if args.severity == "block" else "WARN"
                 report["findings"] = [item for item in all_findings if item["severity"] == selected]
                 report["findings_hidden"] = len(all_findings) - len(report["findings"])
             rendered = {
-                "text": render_report(report),
+                "text": render_report(report) + (("\n\n" + explanation) if args.explain else ""),
                 "json": json.dumps(report, indent=2, ensure_ascii=False) + "\n",
                 "html": render_html_report(report),
             }[args.format]
@@ -1123,6 +1697,26 @@ def main(argv: list[str] | None = None) -> int:
         manifest = load_dataset(args.manifest)
         if args.command == "import-jira":
             merged, artifact_count, edge_count = import_jira_export(manifest, load_json(args.export))
+        elif args.command == "import-jira-api":
+            if not args.url:
+                raise DatasetError("Jira URL required. Provide --url or set JIRA_URL environment variable.")
+            keys = [k.strip() for k in args.keys.split(",")] if args.keys else None
+            merged, artifact_count, edge_count = import_jira_api(
+                manifest,
+                args.url,
+                jql=args.jql,
+                keys=keys,
+                email=args.email,
+                token=args.token,
+                pat=args.pat,
+                requirement_id=args.requirement_id,
+                max_results=args.max_results,
+            )
+            write_dataset(args.output, merged)
+            print(f"Imported or merged {artifact_count} Jira issues and {edge_count} links with provenance into {args.output}")
+            if edge_count == 0 and not args.requirement_id:
+                print("Note: Jira work items track project tasks but do not verify requirements, tests, or builds. No requirement links were inferred without explicit identifiers.")
+            return 0
         elif args.command == "import-git":
             merged, artifact_count, edge_count = import_git_history(
                 manifest, args.repository, args.requirement_id, args.kind, args.relation, args.max_commits

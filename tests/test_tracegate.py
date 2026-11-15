@@ -317,15 +317,18 @@ class TestDigestVerificationAndTamperDetection(unittest.TestCase):
 
 
 class TestViewerAndCliDispatch(unittest.TestCase):
-    def test_launch_viewer_no_browser(self) -> None:
+    @patch("sys.stdout", new_callable=io.StringIO)
+    def test_launch_viewer_no_browser(self, mock_stdout: MagicMock) -> None:
         exit_code = tracegate.launch_viewer(no_browser=True)
         self.assertEqual(exit_code, 0)
 
-    def test_cli_dispatch_inspect(self) -> None:
+    @patch("sys.stdout", new_callable=io.StringIO)
+    def test_cli_dispatch_inspect(self, mock_stdout: MagicMock) -> None:
         exit_code = tracegate.main(["inspect", str(MANIFEST_PATH)])
         self.assertEqual(exit_code, 0)
 
-    def test_cli_dispatch_verify_digests(self) -> None:
+    @patch("sys.stdout", new_callable=io.StringIO)
+    def test_cli_dispatch_verify_digests(self, mock_stdout: MagicMock) -> None:
         real_manifest_path = ROOT / "data" / "real_github_manifest.json"
         if real_manifest_path.exists():
             exit_code = tracegate.main(["verify-digests", str(real_manifest_path)])
@@ -366,6 +369,234 @@ class TestLiveGitHubIntegration(unittest.TestCase):
             self.assertEqual(prov["repository_url"], "https://github.com/itssaideep/asic-tracegate")
             self.assertTrue(len(prov["commit_sha"]) == 40)
             self.assertTrue(prov["content_digest"].startswith("sha256:"))
+
+
+class TestJiraApiIntegration(unittest.TestCase):
+    def test_parse_jira_url(self) -> None:
+        self.assertEqual(tracegate.parse_jira_url("https://mycompany.atlassian.net"), "https://mycompany.atlassian.net")
+        self.assertEqual(tracegate.parse_jira_url("https://mycompany.atlassian.net/"), "https://mycompany.atlassian.net")
+        self.assertEqual(tracegate.parse_jira_url("mycompany.atlassian.net/jira/"), "https://mycompany.atlassian.net")
+        self.assertEqual(tracegate.parse_jira_url("http://jira.internal:8080/rest/api/2/search"), "http://jira.internal:8080")
+
+    def test_compute_jira_digest(self) -> None:
+        d1 = tracegate.compute_jira_digest("ASIC-101", "Summary 1", "Done", ["REQ-104", "hardware"])
+        d2 = tracegate.compute_jira_digest("ASIC-101", "Summary 1", "Done", ["hardware", "REQ-104"])
+        self.assertEqual(d1, d2)
+        self.assertTrue(d1.startswith("sha256:"))
+        self.assertEqual(len(d1), 71)
+
+        d_diff = tracegate.compute_jira_digest("ASIC-101", "Summary 2", "Done", ["REQ-104"])
+        self.assertNotEqual(d1, d_diff)
+
+    @patch("urllib.request.urlopen")
+    def test_fetch_jira_issues_basic_and_bearer(self, mock_urlopen: MagicMock) -> None:
+        mock_response = MagicMock()
+        mock_response.read.return_value = json.dumps({
+            "issues": [
+                {
+                    "key": "ASIC-201",
+                    "fields": {
+                        "summary": "Implement packet buffer",
+                        "status": {"name": "In Progress"},
+                        "labels": ["REQ-104"],
+                        "issuetype": {"name": "Story"},
+                        "assignee": {"displayName": "Alice Engineer"},
+                        "created": "2026-11-01T00:00:00.000Z",
+                        "updated": "2026-11-02T00:00:00.000Z",
+                    },
+                }
+            ]
+        }).encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = mock_response
+
+        # Test Cloud Basic auth
+        issues = tracegate.fetch_jira_issues(
+            "https://mycompany.atlassian.net",
+            keys=["ASIC-201"],
+            email="alice@example.com",
+            api_token="tok123",
+        )
+        self.assertEqual(len(issues), 1)
+        self.assertEqual(issues[0]["key"], "ASIC-201")
+        req = mock_urlopen.call_args[0][0]
+        auth_hdr = req.headers.get("Authorization")
+        self.assertTrue(auth_hdr.startswith("Basic "))
+
+        # Test Bearer auth (PAT)
+        issues_pat = tracegate.fetch_jira_issues(
+            "https://mycompany.atlassian.net",
+            pat="pat_secret",
+        )
+        self.assertEqual(len(issues_pat), 1)
+        req_pat = mock_urlopen.call_args[0][0]
+        auth_hdr_pat = req_pat.headers.get("Authorization")
+        self.assertEqual(auth_hdr_pat, "Bearer pat_secret")
+
+    @patch("urllib.request.urlopen")
+    def test_import_jira_api_merging_and_tamper_detection(self, mock_urlopen: MagicMock) -> None:
+        mock_response = MagicMock()
+        mock_response.read.return_value = json.dumps({
+            "issues": [
+                {
+                    "key": "ASIC-301",
+                    "fields": {
+                        "summary": "Fix packet filter race condition",
+                        "status": {"name": "Done"},
+                        "labels": ["REQ-104", "verification"],
+                        "issuetype": {"name": "Bug"},
+                        "assignee": {"displayName": "Bob Dev"},
+                        "created": "2026-11-05T00:00:00.000Z",
+                        "updated": "2026-11-06T00:00:00.000Z",
+                    },
+                }
+            ]
+        }).encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = mock_response
+
+        manifest = tracegate.load_dataset(MANIFEST_PATH)
+        merged, count, edges = tracegate.import_jira_api(
+            manifest,
+            "https://mycompany.atlassian.net",
+            keys=["ASIC-301"],
+            email="bob@example.com",
+            token="secret",
+        )
+        self.assertEqual(count, 1)
+        self.assertEqual(edges, 1)
+
+        jira_art = next(a for a in merged["artifacts"] if a["id"] == "ASIC-301")
+        self.assertEqual(jira_art["kind"], "work_item")
+        self.assertEqual(jira_art["source"], "jira_api")
+        self.assertTrue(jira_art["content_digest"].startswith("sha256:"))
+        self.assertIn("provenance", jira_art)
+
+        # Verify digest verification passes
+        total, verified, mismatches = tracegate.verify_manifest_digests(merged)
+        self.assertGreaterEqual(verified, 1)
+        self.assertEqual(len(mismatches), 0)
+
+        # Tamper test: modify title
+        jira_art["title"] = "Tampered Summary Title"
+        total, verified, mismatches = tracegate.verify_manifest_digests(merged)
+        self.assertGreaterEqual(len(mismatches), 1)
+        self.assertTrue(any(m["id"] == "ASIC-301" for m in mismatches))
+
+    @patch("urllib.request.urlopen")
+    def test_fetch_jira_issues_errors(self, mock_urlopen: MagicMock) -> None:
+        mock_urlopen.side_effect = urllib.error.HTTPError(
+            "https://jira.company.com", 401, "Unauthorized", {}, io.BytesIO(b"")
+        )
+        with self.assertRaises(tracegate.DatasetError) as ctx:
+            tracegate.fetch_jira_issues("https://jira.company.com", email="a@b.com", api_token="bad")
+        self.assertIn("authentication failed", str(ctx.exception).lower())
+
+        mock_urlopen.side_effect = urllib.error.HTTPError(
+            "https://jira.company.com", 403, "Forbidden", {}, io.BytesIO(b"")
+        )
+        with self.assertRaises(tracegate.DatasetError) as ctx:
+            tracegate.fetch_jira_issues("https://jira.company.com", email="a@b.com", api_token="tok")
+        self.assertIn("forbidden", str(ctx.exception).lower())
+
+
+class TestLLMIntegration(unittest.TestCase):
+    def test_deterministic_triage(self) -> None:
+        manifest = tracegate.load_dataset(MANIFEST_PATH)
+        rules = tracegate.load_rules(RULES_PATH)
+        report = tracegate.analyze(manifest, rules)
+
+        triage_text = tracegate.deterministic_triage(report)
+        self.assertIn("ASIC TraceGate Release Triage Report", triage_text)
+        self.assertIn("Executive Summary", triage_text)
+        self.assertIn("Root Cause Analysis", triage_text)
+        self.assertIn("Remediation Checklist", triage_text)
+        self.assertIn("Supply-Chain & Change Impact Analysis", triage_text)
+        self.assertIn("REQ-104", triage_text)
+        self.assertIn("advisory", triage_text.lower())
+
+    def test_explain_release_gate_offline(self) -> None:
+        manifest = tracegate.load_dataset(MANIFEST_PATH)
+        rules = tracegate.load_rules(RULES_PATH)
+        report = tracegate.analyze(manifest, rules)
+
+        explanation = tracegate.explain_release_gate(report, offline=True)
+        self.assertIn("Release Triage Report", explanation)
+        self.assertIn("Executive Summary", explanation)
+
+    @patch("urllib.request.urlopen")
+    def test_call_llm_gemini(self, mock_urlopen: MagicMock) -> None:
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps({
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [{"text": "Gemini: Build is blocked due to stale spec DS-17 and mismatched verification VER-45."}]
+                    }
+                }
+            ]
+        }).encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+        res = tracegate.call_llm(
+            "Prompt test",
+            provider="gemini",
+            api_key="gemini-test-key",
+        )
+        self.assertIn("Gemini: Build is blocked", res)
+        req = mock_urlopen.call_args[0][0]
+        self.assertIn("generativelanguage.googleapis.com", req.full_url)
+        self.assertIn("key=gemini-test-key", req.full_url)
+
+    @patch("urllib.request.urlopen")
+    def test_call_llm_openai(self, mock_urlopen: MagicMock) -> None:
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps({
+            "choices": [
+                {
+                    "message": {"content": "OpenAI: 4 blocking findings detected."}
+                }
+            ]
+        }).encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+        res = tracegate.call_llm(
+            "Prompt test",
+            provider="openai",
+            api_key="sk-test-key",
+        )
+        self.assertIn("OpenAI: 4 blocking findings", res)
+        req = mock_urlopen.call_args[0][0]
+        self.assertIn("api.openai.com", req.full_url)
+        self.assertEqual(req.headers.get("Authorization"), "Bearer sk-test-key")
+
+    def test_audit_claims_llm_offline(self) -> None:
+        manifest = tracegate.load_dataset(MANIFEST_PATH)
+        rules = tracegate.load_rules(RULES_PATH)
+        claim_report = tracegate.audit_claims_llm(manifest, rules, offline=True)
+
+        self.assertIn("Claim Semantic Audit", claim_report)
+        self.assertIn("Claim CLAIM-01", claim_report)
+        self.assertIn("[SUPPORTED]", claim_report)
+        self.assertIn("Claim CLAIM-02", claim_report)
+        self.assertIn("[UNSUPPORTED]", claim_report)
+        self.assertIn("advisory", claim_report.lower())
+
+    @patch("sys.stdout", new_callable=io.StringIO)
+    def test_cli_explain_and_audit(self, mock_stdout: MagicMock) -> None:
+        out_file = Path(tempfile.gettempdir()) / "test_explain_out.txt"
+        try:
+            code = tracegate.main(["explain", str(MANIFEST_PATH), "--offline", "--output", str(out_file)])
+            self.assertEqual(code, 1)
+            self.assertTrue(out_file.exists())
+            content = out_file.read_text(encoding="utf-8")
+            self.assertIn("Release Triage Report", content)
+        finally:
+            out_file.unlink(missing_ok=True)
+
+        code = tracegate.main(["audit-claims", str(MANIFEST_PATH), "--offline"])
+        self.assertEqual(code, 0)
+
+        code = tracegate.main(["check", str(MANIFEST_PATH), "--explain", "--offline"])
+        self.assertEqual(code, 0)
 
 
 if __name__ == "__main__":
