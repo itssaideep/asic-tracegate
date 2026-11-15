@@ -1,4 +1,7 @@
 {
+  "fictional": true,
+  "sample_label": "fictional-sample",
+  "notes": "Bundled fictional normalized evidence export sample.",
   "records": [
     {
       "id": "DS-18",

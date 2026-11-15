@@ -5,6 +5,9 @@
   "type": "object",
   "required": ["records"],
   "properties": {
+    "fictional": {"type": "boolean", "description": "Explicitly marks bundled sample files as fictional demonstrations"},
+    "sample_label": {"type": "string"},
+    "notes": {"type": "string"},
     "records": {
       "type": "array",
       "items": {

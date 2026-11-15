@@ -1,0 +1,440 @@
+{
+  "schema_version": 1,
+  "release": "asic-tracegate-v0.2.0",
+  "artifacts": [
+    {
+      "id": "SRC-51f0eec",
+      "kind": "source_change",
+      "title": "Refresh TraceGate README guide",
+      "commit": "51f0eec05eac67e39a95d60585b3d9e8e5ed50a6",
+      "source": "github_history",
+      "repository_url": "https://github.com/itssaideep/asic-tracegate",
+      "retrieval_time": "2026-11-04T15:36:57Z",
+      "content_digest": "sha256:168a703032c3edd1828531802aa566743570808a225e93e4acb42152d9719981",
+      "provenance": {
+        "repository_url": "https://github.com/itssaideep/asic-tracegate",
+        "commit_sha": "51f0eec05eac67e39a95d60585b3d9e8e5ed50a6",
+        "retrieval_time": "2026-11-04T15:36:57Z",
+        "content_digest": "sha256:168a703032c3edd1828531802aa566743570808a225e93e4acb42152d9719981",
+        "author": "Saideep Reddy Tamma <saideep9676@gmail.com>",
+        "author_name": "Saideep Reddy Tamma",
+        "author_email": "saideep9676@gmail.com",
+        "authored_date": "2026-11-04T14:43:46Z",
+        "committer": "GitHub <noreply@github.com>",
+        "committer_name": "GitHub",
+        "committer_email": "noreply@github.com",
+        "committed_date": "2026-11-04T14:43:46Z",
+        "message": "Refresh TraceGate README guide",
+        "tree_sha": "fc386fb9bb902058efd2e30e3ae7f29be4cf5599",
+        "parents": [
+          "59e4649b892ad9138f0e41ce3ee89823c1ddf6e6"
+        ],
+        "html_url": "https://github.com/itssaideep/asic-tracegate/commit/51f0eec05eac67e39a95d60585b3d9e8e5ed50a6",
+        "verified": true
+      }
+    },
+    {
+      "id": "SRC-59e4649",
+      "kind": "source_change",
+      "title": "Add CSV verification import example",
+      "commit": "59e4649b892ad9138f0e41ce3ee89823c1ddf6e6",
+      "source": "github_history",
+      "repository_url": "https://github.com/itssaideep/asic-tracegate",
+      "retrieval_time": "2026-11-04T15:36:57Z",
+      "content_digest": "sha256:592fd8b452fb7182f62608a83f3ef49dcd8c1390c7b7951f6b2aa8c516d2cbbd",
+      "provenance": {
+        "repository_url": "https://github.com/itssaideep/asic-tracegate",
+        "commit_sha": "59e4649b892ad9138f0e41ce3ee89823c1ddf6e6",
+        "retrieval_time": "2026-11-04T15:36:57Z",
+        "content_digest": "sha256:592fd8b452fb7182f62608a83f3ef49dcd8c1390c7b7951f6b2aa8c516d2cbbd",
+        "author": "Saideep Reddy Tamma <saideep9676@gmail.com>",
+        "author_name": "Saideep Reddy Tamma",
+        "author_email": "saideep9676@gmail.com",
+        "authored_date": "2026-11-04T14:06:32Z",
+        "committer": "GitHub <noreply@github.com>",
+        "committer_name": "GitHub",
+        "committer_email": "noreply@github.com",
+        "committed_date": "2026-11-04T14:06:32Z",
+        "message": "Add CSV verification import example",
+        "tree_sha": "aa1308c9ae63d5a3ef6e67a326f5917c599126a5",
+        "parents": [
+          "3e33001a32e02df94e71886361c5dd65b6d6eae1"
+        ],
+        "html_url": "https://github.com/itssaideep/asic-tracegate/commit/59e4649b892ad9138f0e41ce3ee89823c1ddf6e6",
+        "verified": true
+      }
+    },
+    {
+      "id": "SRC-3e33001",
+      "kind": "source_change",
+      "title": "Add CSV evidence imports and finding filters",
+      "commit": "3e33001a32e02df94e71886361c5dd65b6d6eae1",
+      "source": "github_history",
+      "repository_url": "https://github.com/itssaideep/asic-tracegate",
+      "retrieval_time": "2026-11-04T15:36:57Z",
+      "content_digest": "sha256:05ec67dafa16166e7a128663a104699a1a7f6c5873555814a8e769ce7c2a8355",
+      "provenance": {
+        "repository_url": "https://github.com/itssaideep/asic-tracegate",
+        "commit_sha": "3e33001a32e02df94e71886361c5dd65b6d6eae1",
+        "retrieval_time": "2026-11-04T15:36:57Z",
+        "content_digest": "sha256:05ec67dafa16166e7a128663a104699a1a7f6c5873555814a8e769ce7c2a8355",
+        "author": "Saideep Reddy Tamma <saideep9676@gmail.com>",
+        "author_name": "Saideep Reddy Tamma",
+        "author_email": "saideep9676@gmail.com",
+        "authored_date": "2026-11-04T14:06:09Z",
+        "committer": "GitHub <noreply@github.com>",
+        "committer_name": "GitHub",
+        "committer_email": "noreply@github.com",
+        "committed_date": "2026-11-04T14:06:09Z",
+        "message": "Add CSV evidence imports and finding filters",
+        "tree_sha": "a5307d8040b9eb3223419c06e5238b24eb4f1c7e",
+        "parents": [
+          "3dca94eb121c9f89491d3cd99513ddb7895f081f"
+        ],
+        "html_url": "https://github.com/itssaideep/asic-tracegate/commit/3e33001a32e02df94e71886361c5dd65b6d6eae1",
+        "verified": true
+      }
+    },
+    {
+      "id": "SRC-3dca94e",
+      "kind": "source_change",
+      "title": "Add normalized evidence import example",
+      "commit": "3dca94eb121c9f89491d3cd99513ddb7895f081f",
+      "source": "github_history",
+      "repository_url": "https://github.com/itssaideep/asic-tracegate",
+      "retrieval_time": "2026-11-04T15:36:57Z",
+      "content_digest": "sha256:5a2e23262cefa887485213459b1506369d15f471f207f9f47cba65df24de8185",
+      "provenance": {
+        "repository_url": "https://github.com/itssaideep/asic-tracegate",
+        "commit_sha": "3dca94eb121c9f89491d3cd99513ddb7895f081f",
+        "retrieval_time": "2026-11-04T15:36:57Z",
+        "content_digest": "sha256:5a2e23262cefa887485213459b1506369d15f471f207f9f47cba65df24de8185",
+        "author": "Saideep Reddy Tamma <saideep9676@gmail.com>",
+        "author_name": "Saideep Reddy Tamma",
+        "author_email": "saideep9676@gmail.com",
+        "authored_date": "2026-11-04T13:56:27Z",
+        "committer": "GitHub <noreply@github.com>",
+        "committer_name": "GitHub",
+        "committer_email": "noreply@github.com",
+        "committed_date": "2026-11-04T13:56:27Z",
+        "message": "Add normalized evidence import example",
+        "tree_sha": "46d26215a1de8af0063820171199db1b994c9da2",
+        "parents": [
+          "0403d4f44602be7e977cc96cee0db9f6aedf1d6a"
+        ],
+        "html_url": "https://github.com/itssaideep/asic-tracegate/commit/3dca94eb121c9f89491d3cd99513ddb7895f081f",
+        "verified": true
+      }
+    },
+    {
+      "id": "SRC-0403d4f",
+      "kind": "source_change",
+      "title": "Add normalized evidence export schema",
+      "commit": "0403d4f44602be7e977cc96cee0db9f6aedf1d6a",
+      "source": "github_history",
+      "repository_url": "https://github.com/itssaideep/asic-tracegate",
+      "retrieval_time": "2026-11-04T15:36:57Z",
+      "content_digest": "sha256:264ccd67142d2aff450b29a9111363970ca77d3de023a361d843bd9611dfea91",
+      "provenance": {
+        "repository_url": "https://github.com/itssaideep/asic-tracegate",
+        "commit_sha": "0403d4f44602be7e977cc96cee0db9f6aedf1d6a",
+        "retrieval_time": "2026-11-04T15:36:57Z",
+        "content_digest": "sha256:264ccd67142d2aff450b29a9111363970ca77d3de023a361d843bd9611dfea91",
+        "author": "Saideep Reddy Tamma <saideep9676@gmail.com>",
+        "author_name": "Saideep Reddy Tamma",
+        "author_email": "saideep9676@gmail.com",
+        "authored_date": "2026-11-04T13:56:04Z",
+        "committer": "GitHub <noreply@github.com>",
+        "committer_name": "GitHub",
+        "committer_email": "noreply@github.com",
+        "committed_date": "2026-11-04T13:56:04Z",
+        "message": "Add normalized evidence export schema",
+        "tree_sha": "b2d6070d23044e18d96c6c2f3daee961b94493e7",
+        "parents": [
+          "53077b9909df0520af102544387ec08a268acc71"
+        ],
+        "html_url": "https://github.com/itssaideep/asic-tracegate/commit/0403d4f44602be7e977cc96cee0db9f6aedf1d6a",
+        "verified": true
+      }
+    },
+    {
+      "id": "SRC-53077b9",
+      "kind": "source_change",
+      "title": "Add reports, evidence import, and graph viewer",
+      "commit": "53077b9909df0520af102544387ec08a268acc71",
+      "source": "github_history",
+      "repository_url": "https://github.com/itssaideep/asic-tracegate",
+      "retrieval_time": "2026-11-04T15:36:57Z",
+      "content_digest": "sha256:eca6afe536054c066b690710397b21b978c6211c45b75937fa1d319325f12842",
+      "provenance": {
+        "repository_url": "https://github.com/itssaideep/asic-tracegate",
+        "commit_sha": "53077b9909df0520af102544387ec08a268acc71",
+        "retrieval_time": "2026-11-04T15:36:57Z",
+        "content_digest": "sha256:eca6afe536054c066b690710397b21b978c6211c45b75937fa1d319325f12842",
+        "author": "Saideep Reddy Tamma <saideep9676@gmail.com>",
+        "author_name": "Saideep Reddy Tamma",
+        "author_email": "saideep9676@gmail.com",
+        "authored_date": "2026-11-04T13:55:40Z",
+        "committer": "GitHub <noreply@github.com>",
+        "committer_name": "GitHub",
+        "committer_email": "noreply@github.com",
+        "committed_date": "2026-11-04T13:55:40Z",
+        "message": "Add reports, evidence import, and graph viewer",
+        "tree_sha": "1d5c5da90cde89460a5857a65e755dabb5d11d0a",
+        "parents": [
+          "4285959a2176e777a38347edf3df42aa6fd9e7f2"
+        ],
+        "html_url": "https://github.com/itssaideep/asic-tracegate/commit/53077b9909df0520af102544387ec08a268acc71",
+        "verified": true
+      }
+    },
+    {
+      "id": "SRC-4285959",
+      "kind": "source_change",
+      "title": "Add fictional Jira export example",
+      "commit": "4285959a2176e777a38347edf3df42aa6fd9e7f2",
+      "source": "github_history",
+      "repository_url": "https://github.com/itssaideep/asic-tracegate",
+      "retrieval_time": "2026-11-04T15:36:57Z",
+      "content_digest": "sha256:9935d6f5780bb5e66f9237157836881d0d942519e061dbe228ead5de8c85f4c6",
+      "provenance": {
+        "repository_url": "https://github.com/itssaideep/asic-tracegate",
+        "commit_sha": "4285959a2176e777a38347edf3df42aa6fd9e7f2",
+        "retrieval_time": "2026-11-04T15:36:57Z",
+        "content_digest": "sha256:9935d6f5780bb5e66f9237157836881d0d942519e061dbe228ead5de8c85f4c6",
+        "author": "Saideep Reddy Tamma <saideep9676@gmail.com>",
+        "author_name": "Saideep Reddy Tamma",
+        "author_email": "saideep9676@gmail.com",
+        "authored_date": "2026-11-04T13:46:15Z",
+        "committer": "GitHub <noreply@github.com>",
+        "committer_name": "GitHub",
+        "committer_email": "noreply@github.com",
+        "committed_date": "2026-11-04T13:46:15Z",
+        "message": "Add fictional Jira export example",
+        "tree_sha": "18d74a8967688d9acd3a305a2ebd4aa357afc92f",
+        "parents": [
+          "db8a9098de5ac57c1a6667f712126f87237c4c4d"
+        ],
+        "html_url": "https://github.com/itssaideep/asic-tracegate/commit/4285959a2176e777a38347edf3df42aa6fd9e7f2",
+        "verified": true
+      }
+    },
+    {
+      "id": "SRC-db8a909",
+      "kind": "source_change",
+      "title": "Version the sample manifest and support evidence",
+      "commit": "db8a9098de5ac57c1a6667f712126f87237c4c4d",
+      "source": "github_history",
+      "repository_url": "https://github.com/itssaideep/asic-tracegate",
+      "retrieval_time": "2026-11-04T15:36:57Z",
+      "content_digest": "sha256:f501bc94b4aacfd99181af83ac2968e783903a7e233f6ff728092e83f8d9c08b",
+      "provenance": {
+        "repository_url": "https://github.com/itssaideep/asic-tracegate",
+        "commit_sha": "db8a9098de5ac57c1a6667f712126f87237c4c4d",
+        "retrieval_time": "2026-11-04T15:36:57Z",
+        "content_digest": "sha256:f501bc94b4aacfd99181af83ac2968e783903a7e233f6ff728092e83f8d9c08b",
+        "author": "Saideep Reddy Tamma <saideep9676@gmail.com>",
+        "author_name": "Saideep Reddy Tamma",
+        "author_email": "saideep9676@gmail.com",
+        "authored_date": "2026-11-04T13:44:47Z",
+        "committer": "GitHub <noreply@github.com>",
+        "committer_name": "GitHub",
+        "committer_email": "noreply@github.com",
+        "committed_date": "2026-11-04T13:44:47Z",
+        "message": "Version the sample manifest and support evidence",
+        "tree_sha": "57d120338b6c5e3d6988a268f54484140bb35f3e",
+        "parents": [
+          "920c90d659b39c7f3b98186be58e60ffc10ca5d7"
+        ],
+        "html_url": "https://github.com/itssaideep/asic-tracegate/commit/db8a9098de5ac57c1a6667f712126f87237c4c4d",
+        "verified": true
+      }
+    },
+    {
+      "id": "SRC-920c90d",
+      "kind": "source_change",
+      "title": "Add versioned JSON Schemas for manifests and rules",
+      "commit": "920c90d659b39c7f3b98186be58e60ffc10ca5d7",
+      "source": "github_history",
+      "repository_url": "https://github.com/itssaideep/asic-tracegate",
+      "retrieval_time": "2026-11-04T15:36:57Z",
+      "content_digest": "sha256:4507e81a3b4daafab92baa86cc12f9d7b4d10ea258620e5ee4d4dbfca6ad79b4",
+      "provenance": {
+        "repository_url": "https://github.com/itssaideep/asic-tracegate",
+        "commit_sha": "920c90d659b39c7f3b98186be58e60ffc10ca5d7",
+        "retrieval_time": "2026-11-04T15:36:57Z",
+        "content_digest": "sha256:4507e81a3b4daafab92baa86cc12f9d7b4d10ea258620e5ee4d4dbfca6ad79b4",
+        "author": "Saideep Reddy Tamma <saideep9676@gmail.com>",
+        "author_name": "Saideep Reddy Tamma",
+        "author_email": "saideep9676@gmail.com",
+        "authored_date": "2026-11-04T13:44:19Z",
+        "committer": "GitHub <noreply@github.com>",
+        "committer_name": "GitHub",
+        "committer_email": "noreply@github.com",
+        "committed_date": "2026-11-04T13:44:19Z",
+        "message": "Add versioned JSON Schemas for manifests and rules",
+        "tree_sha": "7e330733318dee360e91f333422afc7462ef16e9",
+        "parents": [
+          "a02f003e87661aff4368489f97d6620eeaca7076"
+        ],
+        "html_url": "https://github.com/itssaideep/asic-tracegate/commit/920c90d659b39c7f3b98186be58e60ffc10ca5d7",
+        "verified": true
+      }
+    },
+    {
+      "id": "SRC-a02f003",
+      "kind": "source_change",
+      "title": "Add configurable release rules and schemas",
+      "commit": "a02f003e87661aff4368489f97d6620eeaca7076",
+      "source": "github_history",
+      "repository_url": "https://github.com/itssaideep/asic-tracegate",
+      "retrieval_time": "2026-11-04T15:36:57Z",
+      "content_digest": "sha256:96aa41bdbaba2d5d9eec56f92dcb4cabf8ec4f40cb411e69d5df53a84cfaf081",
+      "provenance": {
+        "repository_url": "https://github.com/itssaideep/asic-tracegate",
+        "commit_sha": "a02f003e87661aff4368489f97d6620eeaca7076",
+        "retrieval_time": "2026-11-04T15:36:57Z",
+        "content_digest": "sha256:96aa41bdbaba2d5d9eec56f92dcb4cabf8ec4f40cb411e69d5df53a84cfaf081",
+        "author": "Saideep Reddy Tamma <saideep9676@gmail.com>",
+        "author_name": "Saideep Reddy Tamma",
+        "author_email": "saideep9676@gmail.com",
+        "authored_date": "2026-11-04T13:43:43Z",
+        "committer": "GitHub <noreply@github.com>",
+        "committer_name": "GitHub",
+        "committer_email": "noreply@github.com",
+        "committed_date": "2026-11-04T13:43:43Z",
+        "message": "Add configurable release rules and schemas",
+        "tree_sha": "8693613476c7a2d3f746180b3126692a2bd8e648",
+        "parents": [
+          "5727b7c91947e994251c28bb0356b491cf49e283"
+        ],
+        "html_url": "https://github.com/itssaideep/asic-tracegate/commit/a02f003e87661aff4368489f97d6620eeaca7076",
+        "verified": true
+      }
+    },
+    {
+      "id": "SRC-5727b7c",
+      "kind": "source_change",
+      "title": "Keep example manifest focused on release checks",
+      "commit": "5727b7c91947e994251c28bb0356b491cf49e283",
+      "source": "github_history",
+      "repository_url": "https://github.com/itssaideep/asic-tracegate",
+      "retrieval_time": "2026-11-04T15:36:57Z",
+      "content_digest": "sha256:d5a68816298d0b8164595025669ac7844a2966ed4f1cc5a4b586f09dd5404d22",
+      "provenance": {
+        "repository_url": "https://github.com/itssaideep/asic-tracegate",
+        "commit_sha": "5727b7c91947e994251c28bb0356b491cf49e283",
+        "retrieval_time": "2026-11-04T15:36:57Z",
+        "content_digest": "sha256:d5a68816298d0b8164595025669ac7844a2966ed4f1cc5a4b586f09dd5404d22",
+        "author": "Saideep Reddy Tamma <saideep9676@gmail.com>",
+        "author_name": "Saideep Reddy Tamma",
+        "author_email": "saideep9676@gmail.com",
+        "authored_date": "2026-11-04T13:27:43Z",
+        "committer": "GitHub <noreply@github.com>",
+        "committer_name": "GitHub",
+        "committer_email": "noreply@github.com",
+        "committed_date": "2026-11-04T13:27:43Z",
+        "message": "Keep example manifest focused on release checks",
+        "tree_sha": "f68f45b558da291c338f24e78a09a53a352ff9dd",
+        "parents": [
+          "b45603d0f447ec16462f155e00a75b36aa4a641a"
+        ],
+        "html_url": "https://github.com/itssaideep/asic-tracegate/commit/5727b7c91947e994251c28bb0356b491cf49e283",
+        "verified": true
+      }
+    },
+    {
+      "id": "SRC-b45603d",
+      "kind": "source_change",
+      "title": "Present TraceGate as a standalone release checker",
+      "commit": "b45603d0f447ec16462f155e00a75b36aa4a641a",
+      "source": "github_history",
+      "repository_url": "https://github.com/itssaideep/asic-tracegate",
+      "retrieval_time": "2026-11-04T15:36:57Z",
+      "content_digest": "sha256:1f7d764012c16c4b63d4d9d42d42c09179567e8dbdda884e01989c6e07cf9f16",
+      "provenance": {
+        "repository_url": "https://github.com/itssaideep/asic-tracegate",
+        "commit_sha": "b45603d0f447ec16462f155e00a75b36aa4a641a",
+        "retrieval_time": "2026-11-04T15:36:57Z",
+        "content_digest": "sha256:1f7d764012c16c4b63d4d9d42d42c09179567e8dbdda884e01989c6e07cf9f16",
+        "author": "Saideep Reddy Tamma <saideep9676@gmail.com>",
+        "author_name": "Saideep Reddy Tamma",
+        "author_email": "saideep9676@gmail.com",
+        "authored_date": "2026-11-04T13:26:15Z",
+        "committer": "GitHub <noreply@github.com>",
+        "committer_name": "GitHub",
+        "committer_email": "noreply@github.com",
+        "committed_date": "2026-11-04T13:26:15Z",
+        "message": "Present TraceGate as a standalone release checker",
+        "tree_sha": "5f2d447d1448da0f241276a03ee7bd28c02cd79f",
+        "parents": [
+          "25e0c1455de4dad959ffd14b8ca3d2a808db4d12"
+        ],
+        "html_url": "https://github.com/itssaideep/asic-tracegate/commit/b45603d0f447ec16462f155e00a75b36aa4a641a",
+        "verified": true
+      }
+    },
+    {
+      "id": "SRC-25e0c14",
+      "kind": "source_change",
+      "title": "Add release candidate JSON with artifacts and edges",
+      "commit": "25e0c1455de4dad959ffd14b8ca3d2a808db4d12",
+      "source": "github_history",
+      "repository_url": "https://github.com/itssaideep/asic-tracegate",
+      "retrieval_time": "2026-11-04T15:36:57Z",
+      "content_digest": "sha256:f107a24b673b7dc2bfea34189b5ae350d3d80c203f5ee0500c7cb747eba50376",
+      "provenance": {
+        "repository_url": "https://github.com/itssaideep/asic-tracegate",
+        "commit_sha": "25e0c1455de4dad959ffd14b8ca3d2a808db4d12",
+        "retrieval_time": "2026-11-04T15:36:57Z",
+        "content_digest": "sha256:f107a24b673b7dc2bfea34189b5ae350d3d80c203f5ee0500c7cb747eba50376",
+        "author": "Saideep Reddy Tamma <saideep9676@gmail.com>",
+        "author_name": "Saideep Reddy Tamma",
+        "author_email": "saideep9676@gmail.com",
+        "authored_date": "2026-11-04T13:21:12Z",
+        "committer": "GitHub <noreply@github.com>",
+        "committer_name": "GitHub",
+        "committer_email": "noreply@github.com",
+        "committed_date": "2026-11-04T13:21:12Z",
+        "message": "Add release candidate JSON with artifacts and edges",
+        "tree_sha": "7333a6fe1c20c2e9f348159e50868ad4611b5f45",
+        "parents": [
+          "eb34078dc9ae812851ea577a8a6c016625c99798"
+        ],
+        "html_url": "https://github.com/itssaideep/asic-tracegate/commit/25e0c1455de4dad959ffd14b8ca3d2a808db4d12",
+        "verified": true
+      }
+    },
+    {
+      "id": "SRC-eb34078",
+      "kind": "source_change",
+      "title": "Add TraceGate release traceability prototype",
+      "commit": "eb34078dc9ae812851ea577a8a6c016625c99798",
+      "source": "github_history",
+      "repository_url": "https://github.com/itssaideep/asic-tracegate",
+      "retrieval_time": "2026-11-04T15:36:57Z",
+      "content_digest": "sha256:2c0c2f6591bdd3fed489f18fb0f38a1864c531ce1bf414fd031b8284dbda4795",
+      "provenance": {
+        "repository_url": "https://github.com/itssaideep/asic-tracegate",
+        "commit_sha": "eb34078dc9ae812851ea577a8a6c016625c99798",
+        "retrieval_time": "2026-11-04T15:36:57Z",
+        "content_digest": "sha256:2c0c2f6591bdd3fed489f18fb0f38a1864c531ce1bf414fd031b8284dbda4795",
+        "author": "Saideep Reddy Tamma <saideep9676@gmail.com>",
+        "author_name": "Saideep Reddy Tamma",
+        "author_email": "saideep9676@gmail.com",
+        "authored_date": "2026-11-04T13:17:41Z",
+        "committer": "GitHub <noreply@github.com>",
+        "committer_name": "GitHub",
+        "committer_email": "noreply@github.com",
+        "committed_date": "2026-11-04T13:17:41Z",
+        "message": "Add TraceGate release traceability prototype",
+        "tree_sha": "597d28f329c38ab449040865ac565b28dada16e4",
+        "parents": [],
+        "html_url": "https://github.com/itssaideep/asic-tracegate/commit/eb34078dc9ae812851ea577a8a6c016625c99798",
+        "verified": true
+      }
+    }
+  ],
+  "edges": [],
+  "notes": "Real repository manifest with cryptographic provenance from github.com/itssaideep/asic-tracegate"
+}

@@ -1,5 +1,8 @@
 {
   "schema_version": 1,
+  "fictional": true,
+  "sample_label": "fictional-sample",
+  "notes": "Bundled fictional sample manifest intentionally reporting BLOCK to demonstrate gate checks.",
   "release": "synthetic-filter-control-v1.4",
   "artifacts": [
     {"id": "REQ-104", "kind": "requirement", "title": "Add programmable packet filter", "revision": "r4"},
